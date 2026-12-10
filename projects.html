@@ -2,201 +2,416 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
     <title>主持計畫</title>
 
-    <link rel="stylesheet" href="{% static 'style.css' %}">
+    <link rel="stylesheet"
+          href="{% static 'style.css' %}?v=32">
 
     <!-- 圖表套件 -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
-    <script src="{% static 'script.js' %}" defer></script>
+
+    <!-- 行為追蹤 -->
     <script src="{% static 'tracker.js' %}" defer></script>
+
+    <!-- 頁面互動 -->
+    <script src="{% static 'script.js' %}?v=30" defer></script>
+
 </head>
 
 <body>
-   
-<nav>
-    <a href="{% url 'home' %}"
-       onclick="UITracker.track('nav_click', 'nav_home')">
-        首頁
-    </a>
 
-    <a href="{% url 'publication_list' %}"
-       onclick="UITracker.track('nav_click', 'nav_publications')">
-        學術論著
-    </a>
+    <!-- ==================================
+         1. 網站導覽列
+         ================================== -->
 
-    <a href="{% url 'project_list' %}"
-       onclick="UITracker.track('nav_click', 'nav_projects')">
-        主持計畫
-    </a>
-</nav>
+    <nav class="site-nav">
 
+        <div class="nav-container">
 
-    <main>
-        <h1>主持計畫</h1>
-        <p>這裡將展示教授主持的研究計畫。</p>
+            <div class="nav-brand">
 
-        <!-- 搜尋與篩選 -->
-        <div class="filters">
-            <input
-                type="text"
-                id="projectSearch"
-                placeholder="搜尋計畫名稱或主持人..."
-            >
+                <span class="brand-title">
+                    教授學術網站
+                </span>
 
-            <select id="projectYearFilter">
-                <option value="all">全部開始年份</option>
-                {% for project in projects %}
-                    <option value="{{ project.start_year }}">
-                        {{ project.start_year }}
-                    </option>
-                {% endfor %}
-            </select>
+                <span class="brand-subtitle">
+                    Academic Research
+                </span>
 
-            <select id="fundingFilter">
-                <option value="all">全部補助單位</option>
-                {% for project in projects %}
-                    {% if project.funding_agency %}
-                        <option value="{{ project.funding_agency }}">
-                            {{ project.funding_agency }}
+            </div>
+
+            <div class="nav-links">
+
+                <a href="{% url 'home' %}"
+                   onclick="UITracker.track('nav_click', 'nav_home')">
+                    首頁
+                </a>
+
+                <a href="{% url 'publication_list' %}"
+                   onclick="UITracker.track('nav_click', 'nav_publications')">
+                    學術論著
+                </a>
+
+                <a href="{% url 'project_list' %}"
+                   class="active"
+                   aria-current="page"
+                   onclick="UITracker.track('nav_click', 'nav_projects')">
+                    主持計畫
+                </a>
+
+            </div>
+
+        </div>
+
+    </nav>
+
+    <main class="research-page">
+
+        <!-- ==================================
+             2. 頁面標題
+             ================================== -->
+
+        <header class="research-page-heading">
+
+            <p class="research-page-category">
+                RESEARCH PROJECTS
+            </p>
+
+            <h1>主持計畫</h1>
+
+            <p class="research-page-description">
+                瀏覽與查詢研究計畫、執行期間及補助單位。
+            </p>
+
+        </header>
+
+        <!-- ==================================
+             3. 搜尋與篩選
+             ================================== -->
+
+        <section class="filter-panel">
+
+            <h2>搜尋與篩選</h2>
+
+            <div class="filters">
+
+                <!-- 關鍵字搜尋 -->
+
+                <div class="filter-field">
+
+                    <label for="projectSearch">
+                        關鍵字搜尋
+                    </label>
+
+                    <input
+                        type="search"
+                        id="projectSearch"
+                        placeholder="輸入計畫名稱或主持人"
+                    >
+
+                </div>
+
+                <!-- 開始年份 -->
+
+                <div class="filter-field">
+
+                    <label for="projectYearFilter">
+                        開始年份
+                    </label>
+
+                    <select id="projectYearFilter">
+
+                        <option value="all">
+                            全部開始年份
                         </option>
-                    {% endif %}
-                {% endfor %}
-            </select>
-        </div>
 
-        <!-- 統計卡片 -->
+                        {% regroup projects by start_year as year_groups %}
+
+                        {% for group in year_groups %}
+
+                            <option value="{{ group.grouper }}">
+                                {{ group.grouper }}
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <!-- 補助單位 -->
+
+                <div class="filter-field">
+
+                    <label for="fundingFilter">
+                        補助單位
+                    </label>
+
+                    <select id="fundingFilter">
+
+                        <option value="all">
+                            全部補助單位
+                        </option>
+
+                        {% for project in projects %}
+
+                            {% if project.funding_agency %}
+
+                                <option value="{{ project.funding_agency }}">
+                                    {{ project.funding_agency }}
+                                </option>
+
+                            {% endif %}
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+            </div>
+
+            <!-- 搜尋結果及操作按鈕 -->
+
+            <div class="filter-bottom">
+
+                <p id="projectResultSummary"
+                   aria-live="polite">
+
+                    目前顯示 {{ projects|length }} 筆計畫
+
+                </p>
+
+                <div class="filter-actions">
+
+                    <button type="button"
+                            id="resetProjectFilters">
+
+                        重設篩選
+
+                    </button>
+
+                    <button type="button"
+                            id="applyProjectFilters">
+
+                        套用篩選
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- ==================================
+             4. 統計卡片
+             ================================== -->
+
         <section class="publication-dashboard">
+
             <div class="stat-card">
+
                 <h3>符合條件的主持計畫</h3>
-                <p id="projectCount">0</p>
+
+                <p id="projectCount">
+                    {{ projects|length }}
+                </p>
+
             </div>
 
             <div class="stat-card">
+
                 <h3>涵蓋開始年份</h3>
-                <p id="projectYearCount">0</p>
+
+                <p id="projectYearCount">
+                    {{ year_groups|length }}
+                </p>
+
             </div>
+
         </section>
 
-        <!-- 互動圖表 -->
-        <section class="chart-section">
-            <div class="chart-heading">
-                <h2>各年度主持計畫統計</h2>
+        <!-- ==================================
+             5. 研究計畫列表與圖表
+             ================================== -->
 
-                <select id="projectChartType">
-                    <option value="bar">長條圖</option>
-                    <option value="line">折線圖</option>
-                </select>
-            </div>
+        <div class="research-layout">
 
-            <div class="chart-container">
-                <canvas id="projectChart"></canvas>
-            </div>
-        </section>
+            <!-- 左側：主持計畫列表 -->
 
-        <!-- 原本的研究計畫列表 -->
-        <h2>研究計畫列表</h2>
+            <section class="publication-list-section">
 
-        <div id="projectList">
-            {% for project in projects %}
-                <article
-                    class="publication project"
-                    data-year="{{ project.start_year }}"
-                    data-funding="{{ project.funding_agency }}"
-                >
-                    <h3>{{ project.title }}</h3>
+                <h2>主持計畫列表</h2>
 
-                    <p>
-                        <strong>計畫主持人：</strong>
-                        {{ project.principal_investigator }}
-                    </p>
+                <div id="projectList"
+                        tabindex="0"
+                        role="region"
+                        aria-label="主持計畫列表">
 
-                    <p>
-                        <strong>執行期間：</strong>
-                        {{ project.start_year }} ～ {{ project.end_year }}
-                    </p>
+                    {% for project in projects %}
 
-                    {% if project.funding_agency %}
-                        <p>
-                            <strong>補助單位：</strong>
-                            {{ project.funding_agency }}
-                        </p>
+                        <article
+                            class="publication project"
+                            data-year="{{ project.start_year }}"
+                            data-funding="{{ project.funding_agency }}"
+                        >
+
+                            <h3>{{ project.title }}</h3>
+
+                            <p class="publication-authors">
+
+                                <strong>計畫主持人：</strong>
+
+                                {{ project.principal_investigator }}
+
+                            </p>
+
+                            <div class="publication-meta">
+
+                                <span>
+                                    {{ project.start_year }}
+                                    ～
+                                    {{ project.end_year }}
+                                </span>
+
+                                <span>
+
+                                    {% if project.funding_agency %}
+
+                                        {{ project.funding_agency }}
+
+                                    {% else %}
+
+                                        補助單位未提供
+
+                                    {% endif %}
+
+                                </span>
+
+                            </div>
+
+                            {% if project.description %}
+
+                        <details class="project-details">
+
+                            <summary>查看計畫詳細資料</summary>
+
+                            <p class="project-description">
+                                {{ project.description }}
+                            </p>
+
+                        </details>
+
                     {% endif %}
 
-                    {% if project.description %}
-                        <p>
-                            <strong>計畫說明：</strong>
-                            {{ project.description }}
-                        </p>
-                    {% endif %}
-                </article>
-            {% empty %}
-                <p>目前尚無主持計畫資料。</p>
-            {% endfor %}
+                        </article>
+
+                    {% empty %}
+
+                        <p>目前尚無主持計畫資料。</p>
+
+                    {% endfor %}
+
+                </div>
+
+                <!-- 查無結果提示 -->
+
+                <div id="projectNoResults"
+                     class="no-results"
+                     hidden>
+
+                    <h3>找不到符合條件的主持計畫</h3>
+
+                    <p>
+                        請嘗試其他關鍵字，或重新設定篩選條件。
+                    </p>
+
+                    <button type="button"
+                            id="resetEmptyProjectFilters">
+
+                        清除篩選條件
+
+                    </button>
+
+                </div>
+
+            </section>
+
+            <!-- 右側：統計圖表 -->
+
+            <section class="chart-section">
+
+                <div class="chart-heading">
+
+                    <h2>各年度主持計畫統計</h2>
+
+                    <select id="projectChartType"
+                            aria-label="主持計畫圖表類型">
+
+                        <option value="bar">
+                            長條圖
+                        </option>
+
+                        <option value="line">
+                            折線圖
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="chart-container">
+
+                    <canvas
+                        id="projectChart"
+                        role="img"
+                        aria-label="各年度開始執行的主持計畫數量"
+                        aria-describedby="projectChartSummary"
+                    ></canvas>
+
+                </div>
+
+                <!-- 圖表文字摘要 -->
+
+                <div class="chart-summary">
+
+                    <h3>統計摘要</h3>
+
+                    <p id="projectChartSummary">
+
+                        依照研究計畫的開始年份統計數量。
+
+                    </p>
+
+                </div>
+
+            </section>
+
         </div>
 
-        <p id="projectNoResults" hidden>
-            找不到符合條件的主持計畫。
-        </p>
-
-<section aria-labelledby="demoFormTitle"
-         style="margin-top: 30px; padding: 20px; background: #f0f2f4; border-radius: 12px;">
-
-    <h2 id="demoFormTitle">計畫資料索取：驗證練習</h2>
-
-    <p>僅測試格式驗證，不會寄信或儲存輸入內容，請使用測試地址。</p>
-
-    <form id="inquiryDemoForm">
-        <label for="demoEmail">測試電子郵件</label>
-
-        <input
-            id="demoEmail"
-            name="demoEmail"
-            type="email"
-            required
-            placeholder="student@example.com"
-        >
-
-        <button type="submit">驗證資料</button>
-    </form>
-
-    <p id="demoFormStatus" role="status"></p>
-</section>
+      
 
     </main>
 
-    <script>
-    const demoForm = document.getElementById("inquiryDemoForm");
-    const demoStatus = document.getElementById("demoFormStatus");
+    <!-- ==================================
+         7. 網站頁尾
+         ================================== -->
 
-    demoForm.addEventListener("invalid", function (event) {
-        const input = event.target;
+    <footer class="site-footer">
 
-        const reason = input.validity.valueMissing
-            ? "value_missing"
-            : input.validity.typeMismatch
-                ? "type_mismatch"
-                : "other";
+        <p>教授學術網站 Academic Research</p>
 
-        window.UITracker.track("form_invalid", input.id, {
-            reason: reason
-        });
+    </footer>
 
-        demoStatus.textContent = "驗證未通過，請檢查測試電子郵件。";
-    }, true);
 
-    demoForm.addEventListener("submit", function (event) {
-        event.preventDefault();
-
-        window.UITracker.track("form_validated", demoForm.id);
-
-        demoStatus.textContent =
-            "格式驗證通過；本次未寄送或儲存資料。";
-    });
-</script>
 </body>
+
 </html>
