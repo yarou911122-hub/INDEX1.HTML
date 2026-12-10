@@ -27,7 +27,7 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = 'django-insecure-7iq@l^w(a#+%w2&c4rk+o)^5o+69zc_8w#h9j0rw$a8sgt01@r'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DEBUG", "False").lower() == "true"
+DEBUG = True
 
 ALLOWED_HOSTS = [
     "my-campus-web.onrender.com",

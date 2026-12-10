@@ -1,25 +1,25 @@
-
 /*
- * Week 10 - 網站操作行為偵測
+ * Week 15 - 網站使用者行為自動追蹤
  * tracker.js
  *
  * 功能：
- * 1. 開始 / 停止紀錄
- * 2. 記錄使用者操作事件
- * 3. 使用 sessionStorage 暫存
- * 4. 自動記錄頁面可見停留時間
- * 5. 查看、清除及匯出 JSON
- *
- * 不連接 Django API 或 Neon 資料庫
+ * 1. 自動啟動行為追蹤
+ * 2. 保留手動開始及停止紀錄
+ * 3. 記錄使用者操作事件
+ * 4. 使用 sessionStorage 暫存
+ * 5. 自動記錄頁面可見停留時間
+ * 6. 透過 Django API 傳送至 Neon 資料庫
+ * 7. 查看、清除及匯出 JSON
+ * 8. 區分介面版本及測試階段
  */
 
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "week10_events";
-  const SESSION_KEY = "week10_session_id";
-  const ENABLED_KEY = "week10_enabled";
-  const SEQ_KEY = "week10_seq";
+  const STORAGE_KEY = "week15_events";
+const SESSION_KEY = "week15_session_id";
+const ENABLED_KEY = "week15_enabled";
+const SEQ_KEY = "week15_seq";
 
 
   // Week 11：Django API 網址
@@ -249,7 +249,7 @@ function start() {
       page_id: getPageId(),
       target_id: targetId,
       occurred_at: new Date().toISOString(),
-      ui_version: "week10-v1",
+      ui_version: "week15-v2",
       test_phase: "self_test",
       data: safeData
     };
@@ -354,11 +354,97 @@ function start() {
   };
 
 
-// 追蹤已啟用時，記錄新進入的頁面
-if (isEnabled()) {
+// Week 15：自動啟動使用者行為追蹤
+const trackingStatus =
+  sessionStorage.getItem(ENABLED_KEY);
+
+if (trackingStatus === null) {
+
+  // 第一次進入網站，自動開始追蹤
+  start();
+
+} else if (isEnabled()) {
+
+  // 切換頁面時，延續原本的追蹤 Session
   track("page_view", "page");
   startVisibleTimer();
+
+} else {
+
+  // 使用者已手動停止，不重新啟動
+  console.log("使用者已停止行為追蹤");
+
 }
 
-console.log("Week 10 tracker.js 已載入");
+// Week 15：更新首頁追蹤狀態
+function updateTrackingStatus() {
+
+  const status = document.getElementById(
+    "tracking-status"
+  );
+
+  const toggleButton = document.getElementById(
+    "tracking-toggle"
+  );
+
+  // 其他頁面沒有追蹤控制區塊，不執行
+  if (!status || !toggleButton) {
+    return;
+  }
+
+  if (isEnabled()) {
+    
+    status.textContent = "● 行為紀錄已啟用";
+    status.classList.add("is-active");
+    status.classList.remove("is-inactive");
+
+    toggleButton.textContent = "停止行為紀錄";
+
+  } else {
+
+    status.textContent = "● 行為紀錄已停止";
+    status.classList.add("is-inactive");
+    status.classList.remove("is-active");
+
+    toggleButton.textContent = "重新啟用紀錄";
+
+  }
+}
+
+// Week 15：綁定追蹤控制按鈕
+function initTrackingControls() {
+
+  const toggleButton = document.getElementById(
+    "tracking-toggle"
+  );
+
+  if (!toggleButton) {
+    return;
+  }
+
+  toggleButton.addEventListener("click", function () {
+
+    if (isEnabled()) {
+      stop();
+    } else {
+      start();
+    }
+
+    updateTrackingStatus();
+
+  });
+
+  updateTrackingStatus();
+
+}
+
+// 初始化首頁追蹤控制功能
+initTrackingControls();
+
+// 從瀏覽器快取返回首頁時，更新追蹤狀態
+window.addEventListener("pageshow", function () {
+  updateTrackingStatus();
+});
+
+console.log("Week 15 tracker.js 已載入");
 })();

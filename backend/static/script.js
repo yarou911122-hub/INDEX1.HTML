@@ -1,4 +1,9 @@
 
+
+// ==========================================
+// Week 15：學術論著搜尋、篩選與統計分析
+// ==========================================
+
 document.addEventListener("DOMContentLoaded", function () {
 
     const publicationList =
@@ -21,29 +26,128 @@ document.addEventListener("DOMContentLoaded", function () {
     const noResults =
         document.getElementById("noResults");
 
+    // Week 15：新增介面元件
+    const searchResultSummary =
+        document.getElementById("searchResultSummary");
+
+    const resetFilters =
+        document.getElementById("resetFilters");
+
+    const resetEmptyFilters =
+        document.getElementById("resetEmptyFilters");
+
+    const chartSummary =
+        document.getElementById("publicationChartSummary");
+
     const publications = Array.from(
-        document.querySelectorAll(".publication")
+        publicationList.querySelectorAll(".publication")
     );
 
     let publicationChart = null;
 
-    // 取得篩選後的論文
-    function getFilteredPublications() {
+// 套用篩選按鈕
+const applyFilters =
+    document.getElementById("applyFilters");
 
-        const keyword = searchInput.value
-            .trim()
-            .toLowerCase();
+// 儲存已正式套用的篩選條件
+let appliedFilters = {
+    keyword: "",
+    year: "all",
+    type: "all"
+};
+
+    // 論文類型名稱
+    const typeLabels = {
+        journal: "期刊論文",
+        conference: "研討會論文",
+        other: "其他"
+    };
+
+    // ==================================
+    // 1. 移除重複年份
+    // ==================================
+
+    const seenYears = new Set();
+
+    Array.from(yearFilter.options).forEach(option => {
+
+        if (option.value === "all") return;
+
+        if (seenYears.has(option.value)) {
+            option.remove();
+        } else {
+            seenYears.add(option.value);
+        }
+
+    });
+
+    // ==================================
+    // 2. 動態更新論文類型
+    // ==================================
+
+    function updateTypeOptions() {
 
         const selectedYear = yearFilter.value;
-        const selectedType = typeFilter.value;
+        const previousType = typeFilter.value;
 
-        return publications.filter(function (publication) {
+        const availableTypes = new Set();
+
+        publications.forEach(publication => {
+
+            if (
+                selectedYear === "all" ||
+                publication.dataset.year === selectedYear
+            ) {
+                availableTypes.add(publication.dataset.type);
+            }
+
+        });
+
+        typeFilter.innerHTML =
+            '<option value="all">全部類型</option>';
+
+        Object.keys(typeLabels).forEach(type => {
+
+            if (availableTypes.has(type)) {
+
+                const option = document.createElement("option");
+
+                option.value = type;
+                option.textContent = typeLabels[type];
+
+                typeFilter.appendChild(option);
+
+            }
+
+        });
+
+        // 保留仍然有效的篩選條件
+        if (availableTypes.has(previousType)) {
+            typeFilter.value = previousType;
+        } else {
+            typeFilter.value = "all";
+        }
+
+    }
+
+    // ==================================
+    // 3. 取得符合條件的論文
+    // ==================================
+
+function getFilteredPublications() {
+
+    const keyword = appliedFilters.keyword;
+    const selectedYear = appliedFilters.year;
+    const selectedType = appliedFilters.type;
+
+        return publications.filter(publication => {
 
             const title = publication.querySelector("h3")
                 .textContent.toLowerCase();
 
-            const authors = publication.querySelector("p")
-                .textContent.toLowerCase();
+            const authors = publication.querySelector(
+                ".publication-authors"
+            ).textContent.toLowerCase();
 
             const year = publication.dataset.year;
             const type = publication.dataset.type;
@@ -61,26 +165,101 @@ document.addEventListener("DOMContentLoaded", function () {
                 type === selectedType;
 
             return matchSearch && matchYear && matchType;
+
         });
+
     }
 
-    // 更新統計圖表
+    // ==================================
+    // 4. 圖表數值標示
+    // ==================================
+
+    const valueLabelPlugin = {
+
+        id: "publicationValueLabels",
+
+        afterDatasetsDraw(chart) {
+
+            const ctx = chart.ctx;
+
+            ctx.save();
+
+            ctx.font = "bold 13px sans-serif";
+            ctx.fillStyle = "#17365d";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+
+            chart.data.datasets.forEach((dataset, index) => {
+
+                const meta = chart.getDatasetMeta(index);
+
+                if (!chart.isDatasetVisible(index)) return;
+
+                meta.data.forEach((element, dataIndex) => {
+
+                    const value = dataset.data[dataIndex];
+
+                    ctx.fillText(
+                        String(value),
+                        element.x,
+                        element.y - 8
+                    );
+
+                });
+
+            });
+
+            ctx.restore();
+
+        }
+
+    };
+
+    // ==================================
+    // 5. 更新統計圖表及文字摘要
+    // ==================================
+
     function updateChart(filtered) {
 
         const yearlyCounts = {};
 
-        filtered.forEach(function (publication) {
+        filtered.forEach(publication => {
+
             const year = publication.dataset.year;
 
             yearlyCounts[year] =
                 (yearlyCounts[year] || 0) + 1;
+
         });
 
         const years = Object.keys(yearlyCounts).sort();
 
-        const counts = years.map(function (year) {
-            return yearlyCounts[year];
-        });
+        const counts = years.map(
+            year => yearlyCounts[year]
+        );
+
+        // 更新圖表文字摘要
+        if (chartSummary) {
+
+            if (filtered.length === 0) {
+
+                chartSummary.textContent =
+                    "目前沒有符合條件的論文，無法產生年度統計。";
+
+            } else {
+
+                const details = years.map(year =>
+                    `${year} 年：${yearlyCounts[year]} 篇`
+                ).join("；");
+
+                chartSummary.textContent =
+                    `目前共 ${filtered.length} 篇論文，` +
+                    `涵蓋 ${years.length} 個年份。` +
+                    `各年度分布：${details}。`;
+
+            }
+
+        }
 
         const canvas =
             document.getElementById("publicationChart");
@@ -92,143 +271,319 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         publicationChart = new Chart(canvas, {
+
             type: chartType.value,
+
             data: {
+
                 labels: years,
+
                 datasets: [{
+
                     label: "論文數量",
                     data: counts,
-                    backgroundColor: "rgba(23, 54, 93, 0.65)",
+
+                    backgroundColor:
+                        "rgba(23, 54, 93, 0.65)",
+
                     borderColor: "#17365d",
                     borderWidth: 2,
+
                     tension: 0.3,
-                    fill: false
+                    fill: false,
+
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
+
+                    maxBarThickness: 65
+
                 }]
+
             },
+
+            plugins: [valueLabelPlugin],
+
             options: {
+
                 responsive: true,
                 maintainAspectRatio: false,
+
+                layout: {
+                    padding: {
+                        top: 20
+                    }
+                },
+
+                plugins: {
+
+                    legend: {
+                        display: false
+                    }
+
+                },
+
                 scales: {
+
                     y: {
+
                         beginAtZero: true,
+                        grace: "20%",
+
                         ticks: {
                             precision: 0
                         }
+
                     }
+
                 }
+
             }
+
         });
+
     }
 
-    // 更新畫面
+    // ==================================
+    // 6. 即時更新搜尋結果及統計資訊
+    // ==================================
+
     function updateDashboard() {
 
         const filtered = getFilteredPublications();
 
-        publications.forEach(function (publication) {
-            publication.hidden = !filtered.includes(publication);
+        publications.forEach(publication => {
+
+            publication.hidden =
+                !filtered.includes(publication);
+
         });
 
-        // 更新論文數量
         publicationCount.textContent = filtered.length;
 
-        // 更新涵蓋年份
         const years = new Set(
             filtered.map(p => p.dataset.year)
         );
 
         yearCount.textContent = years.size;
 
-        // 沒有符合資料時顯示提示
-        noResults.hidden =
-            filtered.length > 0 || publications.length === 0;
+        // 即時顯示搜尋結果
+        if (searchResultSummary) {
 
-        updateChart(filtered);
-    }
+            if (filtered.length === 0) {
 
-    // 綁定互動事件
-    
-    // 搜尋行為追蹤：停止輸入 500 毫秒後才記錄
-    let searchTimer = null;
+                searchResultSummary.textContent =
+                    "目前沒有符合條件的論文";
 
-    searchInput.addEventListener("input", function () {
+            } else {
 
-        // 原本的搜尋功能
-        updateDashboard();
+                searchResultSummary.textContent =
+                    `目前顯示 ${filtered.length} 筆論文` +
+                    `（共 ${publications.length} 筆）`;
 
-        clearTimeout(searchTimer);
-
-        searchTimer = setTimeout(function () {
-
-            if (window.UITracker && UITracker.isEnabled()) {
-
-                const keyword = searchInput.value.trim();
-                const filtered = getFilteredPublications();
-
-                UITracker.track("search", "searchInput", {
-                    keyword_length: keyword.length,
-                    result_count: filtered.length
-                });
             }
 
-        }, 500);
+        }
+
+        // 查無結果提示
+        noResults.hidden =
+            filtered.length > 0 ||
+            publications.length === 0;
+
+        updateChart(filtered);
+
+    }
+
+    // ==================================
+    // 7. 重設所有篩選條件
+    // ==================================
+
+    function resetAllFilters(targetId) {
+
+    // 清除輸入欄位
+    searchInput.value = "";
+    yearFilter.value = "all";
+
+    updateTypeOptions();
+
+    typeFilter.value = "all";
+
+    // 清除已套用的篩選條件
+    appliedFilters = {
+        keyword: "",
+        year: "all",
+        type: "all"
+    };
+
+    // 恢復全部資料
+    updateDashboard();
+
+    // 記錄重設篩選行為
+    if (window.UITracker && UITracker.isEnabled()) {
+
+        UITracker.track("filter_change", targetId, {
+
+            selected_year: "all",
+            selected_type: "all",
+            result_count: publications.length,
+            reason: "reset"
+
+        });
+
+    }
+
+    searchInput.focus();
+
+}
+
+// ==================================
+// 8. 尚未套用篩選提示
+// ==================================
+
+function showPendingFilters() {
+
+    const hasChanges =
+        searchInput.value.trim().toLowerCase()
+            !== appliedFilters.keyword ||
+        yearFilter.value !== appliedFilters.year ||
+        typeFilter.value !== appliedFilters.type;
+
+    if (hasChanges && searchResultSummary) {
+
+        searchResultSummary.textContent =
+            `目前顯示 ${getFilteredPublications().length} 筆論文，` +
+            "篩選條件已變更，請按下「套用篩選」。";
+
+    } else {
+
+        updateDashboard();
+
+    }
+
+}
+
+// ==================================
+// 9. 正式套用篩選條件
+// ==================================
+
+function applyAllFilters() {
+
+    // 儲存使用者選擇的條件
+    appliedFilters = {
+
+        keyword: searchInput.value.trim().toLowerCase(),
+        year: yearFilter.value,
+        type: typeFilter.value
+
+    };
+
+    // 更新列表、統計數量及圖表
+    updateDashboard();
+
+    // 記錄正式套用篩選行為
+    if (window.UITracker && UITracker.isEnabled()) {
+
+        const filtered = getFilteredPublications();
+
+        UITracker.track("filter_apply", "applyFilters", {
+
+            keyword_length: searchInput.value.trim().length,
+            selected_year: appliedFilters.year,
+            selected_type: appliedFilters.type,
+            result_count: filtered.length
+
+        });
+
+    }
+
+}
+
+// 點擊套用篩選按鈕
+if (applyFilters) {
+
+    applyFilters.addEventListener("click", function () {
+
+        applyAllFilters();
+
     });
 
+}
+
+// 按下 Enter 執行搜尋
+searchInput.addEventListener("keydown", function (event) {
+
+    if (event.key === "Enter" && !event.isComposing) {
+
+        event.preventDefault();
+
+        applyAllFilters();
+
+    }
+
+});
+
+// ==================================
+// 10. 搜尋及篩選條件變更
+// ==================================
+
+// 輸入關鍵字
+searchInput.addEventListener("input", function () {
+
+    showPendingFilters();
+
+});
+
+// 選擇年份
 yearFilter.addEventListener("change", function () {
 
-    // 保留原本的年份篩選功能
-    updateDashboard();
+    // 動態更新可選擇的論文類型
+    updateTypeOptions();
 
-    // 記錄使用者選擇的年份
-    if (window.UITracker && UITracker.isEnabled()) {
+    showPendingFilters();
 
-        const filtered = getFilteredPublications();
-
-        UITracker.track("filter_change", "yearFilter", {
-            selected_year: yearFilter.value,
-            result_count: filtered.length
-        });
-    }
 });
 
-
- 
+// 選擇論文類型
 typeFilter.addEventListener("change", function () {
 
-    // 保留原本的論文類型篩選功能
-    updateDashboard();
+    showPendingFilters();
 
-    // 記錄使用者選擇的論文類型
-    if (window.UITracker && UITracker.isEnabled()) {
-
-        const filtered = getFilteredPublications();
-
-        UITracker.track("filter_change", "typeFilter", {
-            selected_type: typeFilter.value,
-            result_count: filtered.length
-        });
-    }
 });
 
-    
-chartType.addEventListener("change", function () {
 
-    // 保留原本的圖表切換功能
+    // ==================================
+    // 11. 圖表切換與行為追蹤
+    // ==================================
+
+   chartType.addEventListener("change", function () {
+
+    updateChart(getFilteredPublications());
+        if (window.UITracker && UITracker.isEnabled()) {
+
+            UITracker.track("chart_change", "chartType", {
+
+                selected_chart: chartType.value
+
+            });
+
+        }
+
+    });
+
+    // ==================================
+    // 12. 初次載入
+    // ==================================
+
+    updateTypeOptions();
+
     updateDashboard();
 
-    // 記錄使用者切換的圖表類型
-    if (window.UITracker && UITracker.isEnabled()) {
-
-        UITracker.track("chart_change", "chartType", {
-            selected_chart: chartType.value
-        });
-
-    }
 });
 
-    // 初次載入
-    updateDashboard();
-});
+
+
+/* ==================================
+   Week 15：主持計畫互動功能改善
+   ================================== */
 
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -246,90 +601,196 @@ document.addEventListener("DOMContentLoaded", function () {
     const projectYearCount = document.getElementById("projectYearCount");
     const noResults = document.getElementById("projectNoResults");
 
+    const resultSummary = document.getElementById("projectResultSummary");
+    const chartSummary = document.getElementById("projectChartSummary");
+
+    const applyButton = document.getElementById("applyProjectFilters");
+    const resetButton = document.getElementById("resetProjectFilters");
+    const resetEmptyButton = document.getElementById("resetEmptyProjectFilters");
+
     const projects = Array.from(
         projectList.querySelectorAll(".project")
     );
 
     let projectChart = null;
 
-    // 移除下拉選單的重複選項
-    function removeDuplicates(select) {
-        const seen = new Set();
+    // 儲存已正式套用的篩選條件
+    let appliedFilters = {
+        keyword: "",
+        year: "all",
+        funding: "all"
+    };
 
-        Array.from(select.options).forEach(option => {
-            if (option.value === "all") return;
-
-            if (seen.has(option.value)) {
-                option.remove();
-            } else {
-                seen.add(option.value);
-            }
-        });
+    // 統一行為追蹤
+    function trackEvent(eventType, targetId, data = {}) {
+        if (window.UITracker && UITracker.isEnabled()) {
+            UITracker.track(eventType, targetId, data);
+        }
     }
 
-    removeDuplicates(yearFilter);
-    removeDuplicates(fundingFilter);
+    // 處理缺少補助單位的資料
+    function getFunding(project) {
+        return (project.dataset.funding || "").trim()
+            || "__missing__";
+    }
 
-    // 更新畫面
-    function updateDashboard() {
+    // 依照年份動態更新補助單位選項
+    function updateFundingOptions() {
 
-        const keyword = searchInput.value.trim().toLowerCase();
         const selectedYear = yearFilter.value;
-        const selectedFunding = fundingFilter.value;
+        const previousFunding = fundingFilter.value;
 
-        const yearlyCounts = {};
-        const visibleYears = new Set();
-
-        let count = 0;
+        const availableFunding = new Set();
 
         projects.forEach(project => {
+
+            if (
+                selectedYear === "all" ||
+                project.dataset.year === selectedYear
+            ) {
+                availableFunding.add(getFunding(project));
+            }
+        });
+
+        fundingFilter.innerHTML = "";
+
+        fundingFilter.add(
+            new Option("全部補助單位", "all")
+        );
+
+        Array.from(availableFunding)
+            .filter(funding => funding !== "__missing__")
+            .sort((a, b) => a.localeCompare(b, "zh-TW"))
+            .forEach(funding => {
+                fundingFilter.add(
+                    new Option(funding, funding)
+                );
+            });
+
+        if (availableFunding.has("__missing__")) {
+            fundingFilter.add(
+                new Option(
+                    "補助單位未提供",
+                    "__missing__"
+                )
+            );
+        }
+
+        // 保留仍然有效的選項
+        if (availableFunding.has(previousFunding)) {
+            fundingFilter.value = previousFunding;
+        } else {
+            fundingFilter.value = "all";
+        }
+    }
+
+    // 取得符合已套用條件的主持計畫
+    function getFilteredProjects() {
+
+        const keyword = appliedFilters.keyword.toLowerCase();
+
+        return projects.filter(project => {
 
             const title = project.querySelector("h3")
                 .textContent.toLowerCase();
 
-            const investigator = project.querySelector("p")
-                .textContent.toLowerCase();
+            const investigator = (
+                project.querySelector(".publication-authors")
+                    ?.textContent || ""
+            ).toLowerCase();
 
             const year = project.dataset.year;
-            const funding = project.dataset.funding;
+            const funding = getFunding(project);
 
             const matchSearch =
                 title.includes(keyword) ||
                 investigator.includes(keyword);
 
             const matchYear =
-                selectedYear === "all" ||
-                year === selectedYear;
+                appliedFilters.year === "all" ||
+                year === appliedFilters.year;
 
             const matchFunding =
-                selectedFunding === "all" ||
-                funding === selectedFunding;
+                appliedFilters.funding === "all" ||
+                funding === appliedFilters.funding;
 
-            const visible =
-                matchSearch && matchYear && matchFunding;
+            return matchSearch && matchYear && matchFunding;
+        });
+    }
 
-            project.hidden = !visible;
+    // 圖表數值標示
+    const valueLabelPlugin = {
 
-            if (visible) {
-                count++;
-                visibleYears.add(year);
+        id: "projectValueLabels",
 
-                yearlyCounts[year] =
-                    (yearlyCounts[year] || 0) + 1;
-            }
+        afterDatasetsDraw(chart) {
+
+            const ctx = chart.ctx;
+
+            ctx.save();
+
+            ctx.font = "bold 13px Arial";
+            ctx.fillStyle = "#17365d";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+
+            chart.data.datasets.forEach((dataset, index) => {
+
+                if (!chart.isDatasetVisible(index)) return;
+
+                const meta = chart.getDatasetMeta(index);
+
+                meta.data.forEach((element, i) => {
+
+                    ctx.fillText(
+                        dataset.data[i],
+                        element.x,
+                        element.y - 8
+                    );
+
+                });
+            });
+
+            ctx.restore();
+        }
+    };
+
+    // 更新圖表及文字摘要
+    function updateChart(filteredProjects) {
+
+        const yearlyCounts = {};
+
+        filteredProjects.forEach(project => {
+
+            const year = project.dataset.year;
+
+            yearlyCounts[year] =
+                (yearlyCounts[year] || 0) + 1;
         });
 
-        // 更新統計卡片
-        projectCount.textContent = count;
-        projectYearCount.textContent = visibleYears.size;
-
-        // 無符合資料提示
-        noResults.hidden =
-            count > 0 || projects.length === 0;
-
-        // 更新圖表
         const years = Object.keys(yearlyCounts).sort();
-        const counts = years.map(year => yearlyCounts[year]);
+
+        const counts = years.map(
+            year => yearlyCounts[year]
+        );
+
+        // 更新圖表文字摘要
+        if (filteredProjects.length === 0) {
+
+            chartSummary.textContent =
+                "目前沒有符合篩選條件的主持計畫。";
+
+        } else {
+
+            const yearDetails = years.map(
+                year => `${year} 年 ${yearlyCounts[year]} 筆`
+            ).join("、");
+
+            chartSummary.textContent =
+                `目前共 ${filteredProjects.length} 筆主持計畫，` +
+                `涵蓋 ${years.length} 個開始年份。` +
+                `各年度分布：${yearDetails}。`;
+        }
 
         const canvas = document.getElementById("projectChart");
 
@@ -340,25 +801,49 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         projectChart = new Chart(canvas, {
+
             type: chartType.value,
+
             data: {
                 labels: years,
+
                 datasets: [{
                     label: "主持計畫數量",
                     data: counts,
                     backgroundColor: "rgba(23, 54, 93, 0.65)",
                     borderColor: "#17365d",
                     borderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 7,
+                    maxBarThickness: 65,
                     tension: 0.3,
                     fill: false
                 }]
             },
+
+            plugins: [valueLabelPlugin],
+
             options: {
+
                 responsive: true,
                 maintainAspectRatio: false,
+
+                layout: {
+                    padding: {
+                        top: 20
+                    }
+                },
+
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+
                 scales: {
                     y: {
                         beginAtZero: true,
+                        grace: "20%",
                         ticks: {
                             precision: 0
                         }
@@ -368,96 +853,187 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-   
-    // 主持計畫搜尋行為追蹤
-    let projectSearchTimer = null;
+    // 更新列表、統計卡片及圖表
+    function updateDashboard() {
 
-    searchInput.addEventListener("input", function () {
+        const filteredProjects = getFilteredProjects();
 
-        // 保留原本搜尋與圖表更新功能
-        updateDashboard();
+        const visibleProjects = new Set(filteredProjects);
 
-        // 避免每輸入一個字就記錄一次
-        clearTimeout(projectSearchTimer);
+        projects.forEach(project => {
+            project.hidden = !visibleProjects.has(project);
+        });
 
-        projectSearchTimer = setTimeout(function () {
+        const visibleYears = new Set(
+            filteredProjects.map(project => project.dataset.year)
+        );
 
-            if (window.UITracker && UITracker.isEnabled()) {
+        projectCount.textContent = filteredProjects.length;
 
-                const keyword = searchInput.value.trim();
+        projectYearCount.textContent = visibleYears.size;
 
-                // 計算目前顯示的計畫數量
-                const resultCount = projects.filter(function (project) {
-                    return !project.hidden;
-                }).length;
+        resultSummary.textContent =
+            `目前顯示 ${filteredProjects.length} 筆計畫`;
 
-                UITracker.track("search", "projectSearch", {
-                    keyword_length: keyword.length,
-                    result_count: resultCount
-                });
-            }
+        noResults.hidden =
+            filteredProjects.length > 0 ||
+            projects.length === 0;
 
-        }, 500);
+        updateChart(filteredProjects);
+
+        return filteredProjects.length;
+    }
+
+    // 提示使用者尚未套用新的篩選條件
+    function showPendingFilters() {
+
+        const hasChanges =
+            searchInput.value.trim() !== appliedFilters.keyword ||
+            yearFilter.value !== appliedFilters.year ||
+            fundingFilter.value !== appliedFilters.funding;
+
+        const resultCount = getFilteredProjects().length;
+
+        if (hasChanges) {
+
+            resultSummary.textContent =
+                `目前顯示 ${resultCount} 筆計畫，` +
+                `篩選條件已變更，請按下「套用篩選」。`;
+
+        } else {
+
+            resultSummary.textContent =
+                `目前顯示 ${resultCount} 筆計畫`;
+        }
+    }
+
+    // 正式套用篩選
+    function applyAllFilters() {
+
+        appliedFilters = {
+            keyword: searchInput.value.trim(),
+            year: yearFilter.value,
+            funding: fundingFilter.value
+        };
+
+        const resultCount = updateDashboard();
+
+        // 列表回到最上方
+        projectList.scrollTop = 0;
+
+        // 記錄正式查詢行為
+        trackEvent("filter_apply", "applyProjectFilters", {
+
+            keyword_length: appliedFilters.keyword.length,
+
+            selected_year: appliedFilters.year,
+
+            selected_funding: appliedFilters.funding,
+
+            result_count: resultCount
+        });
+    }
+
+    // 重設全部篩選條件
+    function resetAllFilters(targetId) {
+
+        searchInput.value = "";
+        yearFilter.value = "all";
+
+        updateFundingOptions();
+
+        fundingFilter.value = "all";
+
+        appliedFilters = {
+            keyword: "",
+            year: "all",
+            funding: "all"
+        };
+
+        const resultCount = updateDashboard();
+
+        projectList.scrollTop = 0;
+
+        trackEvent("filter_change", targetId, {
+
+            selected_year: "all",
+            selected_funding: "all",
+            result_count: resultCount,
+            reason: "reset"
+        });
+
+        searchInput.focus();
+    }
+
+    // 搜尋欄位
+    searchInput.addEventListener("input", showPendingFilters);
+
+    // 支援 Enter 鍵套用篩選
+    searchInput.addEventListener("keydown", function (event) {
+
+        if (event.key === "Enter" && !event.isComposing) {
+
+            event.preventDefault();
+
+            applyAllFilters();
+        }
     });
 
-    
-yearFilter.addEventListener("change", function () {
+    // 年份選擇
+    yearFilter.addEventListener("change", function () {
 
-    // 保留原本的年份篩選與圖表更新
-    updateDashboard();
+        updateFundingOptions();
 
-    // 記錄使用者選擇的年份
-    if (window.UITracker && UITracker.isEnabled()) {
+        showPendingFilters();
+    });
 
-        // 計算篩選後顯示的計畫數量
-        const resultCount = projects.filter(function (project) {
-            return !project.hidden;
-        }).length;
+    // 補助單位選擇
+    fundingFilter.addEventListener(
+        "change",
+        showPendingFilters
+    );
 
-        UITracker.track("filter_change", "projectYearFilter", {
-            selected_year: yearFilter.value,
-            result_count: resultCount
-        });
-    }
-});
+    // 套用篩選按鈕
+    applyButton.addEventListener("click", applyAllFilters);
 
-    
-fundingFilter.addEventListener("change", function () {
+    // 重設篩選按鈕
+    resetButton.addEventListener("click", function () {
 
-    // 保留原本的經費來源篩選功能
-    updateDashboard();
+        resetAllFilters("resetProjectFilters");
+    });
 
-    // 記錄使用者選擇的經費來源
-    if (window.UITracker && UITracker.isEnabled()) {
+    // 查無結果時的重設按鈕
+    resetEmptyButton.addEventListener("click", function () {
 
-        // 計算篩選後顯示的計畫數量
-        const resultCount = projects.filter(function (project) {
-            return !project.hidden;
-        }).length;
+        resetAllFilters("resetEmptyProjectFilters");
+    });
 
-        UITracker.track("filter_change", "fundingFilter", {
-            selected_funding: fundingFilter.value,
-            result_count: resultCount
-        });
-    }
-});
+    // 切換圖表類型
+    chartType.addEventListener("change", function () {
 
-    
-chartType.addEventListener("change", function () {
+        updateChart(getFilteredProjects());
 
-    // 保留原本的圖表切換功能
-    updateDashboard();
+        trackEvent("chart_change", "projectChartType", {
 
-    // 記錄使用者切換的圖表類型
-    if (window.UITracker && UITracker.isEnabled()) {
-
-        UITracker.track("chart_change", "projectChartType", {
             selected_chart: chartType.value
         });
+    });
 
-    }
-});
+    // 記錄計畫詳細資料的展開與收合
+    projectList.querySelectorAll(".project-details")
+        .forEach(details => {
 
-    // 網頁載入時先顯示所有統計
+            details.addEventListener("toggle", function () {
+
+                trackEvent("detail_toggle", "projectDetails", {
+
+                    reason: details.open ? "open" : "close"
+                });
+            });
+        });
+
+    // 網頁載入時顯示全部主持計畫
+    updateFundingOptions();
+
     updateDashboard();
 });
