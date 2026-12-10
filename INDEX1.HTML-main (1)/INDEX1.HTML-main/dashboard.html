@@ -1,0 +1,1479 @@
+
+{% extends "admin/base_site.html" %}
+
+{% block title %}
+使用者行為分析 | Django Admin
+{% endblock %}
+
+{% block content %}
+
+<style>
+    /* =================================
+       Week 15 Dashboard 整體設計
+       ================================= */
+
+/* 統一後台背景顏色 */
+
+body,
+#container,
+#main,
+#content-start,
+#content {
+    background-color: #f3f5f8 !important;
+}
+
+    .analytics-dashboard {
+        --dash-primary: #17365d;
+        --dash-text: #263648;
+        --dash-muted: #64748b;
+        --dash-border: #dce3eb;
+        --dash-bg: #f3f5f8;
+
+        background: var(--dash-bg);
+        color: var(--dash-text);
+        padding: 24px;
+        min-height: 0;
+        font-size: 14px;
+        box-sizing: border-box;
+        color-scheme: light;
+
+       max-width: 1900px;
+        width: 94%;
+        box-sizing: border-box;
+        margin: 20px auto;
+        padding: 28px;
+    }
+
+    .analytics-dashboard * {
+        box-sizing: border-box;
+    }
+
+    .analytics-dashboard h1,
+    .analytics-dashboard h2,
+    .analytics-dashboard h3 {
+        color: var(--dash-primary);
+    }
+
+    .analytics-dashboard p {
+        color: var(--dash-muted);
+        line-height: 1.7;
+    }
+
+    /* 頁面標題 */
+
+    .dashboard-header {
+        margin-bottom: 24px;
+    }
+
+    .dashboard-header h1 {
+        font-size: 28px;
+        font-weight: 700;
+        margin: 6px 0;
+    }
+
+    .dashboard-eyebrow {
+        font-size: 12px;
+        letter-spacing: 2px;
+        color: var(--dash-muted);
+    }
+
+    .dashboard-header p {
+        margin: 8px 0 0;
+    }
+
+    /* 區塊標題 */
+
+    .dashboard-heading {
+        font-size: 20px;
+        font-weight: 700;
+        margin: 30px 0 14px;
+    }
+
+    /* 共用容器 */
+
+    .dashboard-panel {
+        background: #ffffff;
+        border: 1px solid var(--dash-border);
+        border-radius: 6px;
+        padding: 18px;
+        min-width: 0;
+    }
+
+    .dashboard-panel h3 {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 0 0 6px;
+    }
+
+    .dashboard-panel p {
+        font-size: 13px;
+        margin: 6px 0 12px;
+    }
+
+    /* 篩選區域 */
+
+    .dashboard-filter {
+        margin-bottom: 20px;
+    }
+
+    .dashboard-filter h2 {
+        font-size: 17px;
+        margin: 0 0 16px;
+    }
+
+    .dashboard-filter-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 16px;
+        align-items: end;
+    }
+
+    .dashboard-field label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--dash-text);
+        margin-bottom: 8px;
+    }
+
+    .dashboard-field select {
+        width: 100%;
+        height: 40px;
+        padding: 8px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        background: #ffffff;
+        color: var(--dash-text);
+        font-size: 14px;
+    }
+
+    .dashboard-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .analytics-dashboard .dash-button {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 40px;
+        padding: 10px 18px;
+        border: 1px solid var(--dash-primary);
+        border-radius: 4px;
+        background: var(--dash-primary);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+    }
+
+    .analytics-dashboard .dash-button:hover {
+        background: #244c76;
+        color: #ffffff;
+    }
+
+    .analytics-dashboard .dash-button.secondary {
+        background: #ffffff;
+        color: var(--dash-primary);
+    }
+
+    .analytics-dashboard .dash-button.secondary:hover {
+        background: #eef3f8;
+    }
+
+    .analytics-dashboard :focus-visible {
+        outline: 2px solid #3274a8;
+        outline-offset: 3px;
+    }
+
+    /* 統計卡片 */
+
+.dashboard-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.dashboard-kpi {
+    background: #ffffff;
+    border: 1px solid var(--dash-border);
+    border-radius: 6px;
+    padding: 24px;
+    min-width: 0;
+}
+
+.dashboard-kpi-label {
+    font-size: 18px;
+    color: var(--dash-muted);
+    margin-bottom: 12px;
+}
+
+.dashboard-kpi-value {
+    font-size: 42px;
+    font-weight: 700;
+    color: var(--dash-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-kpi-note {
+    font-size: 15px;
+    color: var(--dash-muted);
+    margin-top: 10px;
+    line-height: 1.6;
+}
+
+   /* 圖表排版 */
+
+.dashboard-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+}
+
+.dashboard-chart {
+    position: relative;
+    height: 300px;
+    width: 100%;
+}
+
+.dashboard-chart.tall {
+    height: 340px;
+}
+
+    /* 搜尋與篩選分析 */
+
+    .query-rate {
+        font-size: 30px;
+        font-weight: 700;
+        color: var(--dash-primary);
+        margin: 14px 0;
+    }
+
+    .query-metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 16px;
+    }
+
+    .query-metric {
+        background: #f5f7fa;
+        border: 1px solid #e3e8ef;
+        padding: 12px;
+        border-radius: 4px;
+    }
+
+    .query-metric span {
+        display: block;
+        color: var(--dash-muted);
+        font-size: 12px;
+        margin-bottom: 8px;
+    }
+
+    .query-metric strong {
+        color: var(--dash-primary);
+        font-size: 22px;
+    }
+
+    /* 滿意度分析 */
+
+    .feedback-score {
+        font-size: 32px;
+        font-weight: 700;
+        color: var(--dash-primary);
+        margin: 12px 0;
+    }
+
+    .feedback-score small {
+        font-size: 16px;
+        font-weight: 400;
+        color: var(--dash-muted);
+    }
+
+    .feedback-note {
+        background: #eaf0f6;
+        border: 1px solid #d7e1eb;
+        padding: 12px 16px;
+        margin: 0 0 16px;
+        color: #41566d;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    /* 文字回饋表格 */
+
+    .feedback-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+        max-height: 440px;
+        overflow-y: auto;
+    }
+
+    .analytics-dashboard .feedback-table {
+        max-width: 1600px;
+        width: 96%;
+        margin: 20px auto;
+        padding: 28px;
+        font-size: 20px;
+        line-height: 1.7;
+    }
+
+    .analytics-dashboard .feedback-table th {
+        background: #eaf0f6;
+        color: var(--dash-primary);
+        font-size: 13px;
+        text-align: left;
+        padding: 12px;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        border-bottom: 1px solid var(--dash-border);
+    }
+
+    .analytics-dashboard .feedback-table td {
+        padding: 12px;
+        font-size: 13px;
+        line-height: 1.7;
+        vertical-align: top;
+        background: #ffffff;
+        color: var(--dash-text);
+        border-bottom: 1px solid #e3e8ef;
+    }
+
+    .feedback-comment {
+        min-width: 240px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .feedback-date {
+        white-space: nowrap;
+    }
+
+    /* 自動分析結果 */
+
+    .analysis-item {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--dash-border);
+    }
+
+    .analysis-item:last-child {
+        border-bottom: none;
+    }
+
+    .analysis-item h3 {
+        font-size: 15px;
+        margin-bottom: 8px;
+    }
+
+    .analysis-item p {
+        margin: 0;
+        line-height: 1.8;
+    }
+
+    .dashboard-footer {
+        margin-top: 24px;
+        padding-top: 16px;
+        border-top: 1px solid var(--dash-border);
+        color: var(--dash-muted);
+        font-size: 12px;
+        line-height: 1.8;
+    }
+
+    /* 無資料提示 */
+
+    .dashboard-empty {
+        padding: 24px;
+        text-align: center;
+        color: var(--dash-muted);
+        font-size: 14px;
+    }
+
+    .chart-data {
+        margin-top: 12px;
+        font-size: 12px;
+        color: var(--dash-muted);
+    }
+
+    .chart-data summary {
+        cursor: pointer;
+    }
+
+    .chart-data ul {
+        padding-left: 20px;
+    }
+
+    /* 響應式設計 */
+
+    @media (max-width: 1100px) {
+
+        .dashboard-kpis {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .dashboard-filter-row {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .dashboard-actions {
+            grid-column: 1 / -1;
+            justify-content: flex-end;
+        }
+    }
+
+    @media (max-width: 800px) {
+
+        .analytics-dashboard {
+            padding: 14px;
+        }
+
+        .dashboard-chart-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .dashboard-chart {
+            height: 230px;
+        }
+
+        .dashboard-filter-row {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 500px) {
+
+        .dashboard-kpis {
+            grid-template-columns: 1fr;
+        }
+
+        .dashboard-kpi-value {
+            font-size: 26px;
+        }
+
+        .dashboard-actions {
+            width: 100%;
+        }
+
+        .dashboard-actions .dash-button {
+            flex: 1;
+        }
+
+        .query-metric {
+            padding: 8px;
+        }
+
+        .query-metric strong {
+            font-size: 18px;
+        }
+    }
+
+</style>
+
+
+<div class="analytics-dashboard">
+
+    <!-- 頁面標題 -->
+
+    <header class="dashboard-header">
+
+        <div class="dashboard-eyebrow">
+            UI/UX BEHAVIOR ANALYTICS
+        </div>
+
+        <h1>使用者行為分析</h1>
+
+        <p>
+            透過網站操作紀錄、查詢行為及使用者回饋，
+            分析介面使用情形與改善方向。
+        </p>
+
+    </header>
+
+
+    
+
+        
+
+    <!-- 01 基本統計 -->
+
+    <h2 class="dashboard-heading">
+        　行為分析總覽
+    </h2>
+
+    <div class="dashboard-kpis">
+
+        <div class="dashboard-kpi">
+
+            <div class="dashboard-kpi-label">
+                總操作事件數
+            </div>
+
+            <div class="dashboard-kpi-value">
+                {{ total_events }}
+            </div>
+
+            <div class="dashboard-kpi-note">
+                符合篩選條件的事件
+            </div>
+
+        </div>
+
+
+        <div class="dashboard-kpi">
+
+            <div class="dashboard-kpi-label">
+                工作階段數
+            </div>
+
+            <div class="dashboard-kpi-value">
+                {{ total_sessions }}
+            </div>
+
+            <div class="dashboard-kpi-note">
+                不重複 Session ID
+            </div>
+
+        </div>
+
+
+        <div class="dashboard-kpi">
+
+            <div class="dashboard-kpi-label">
+                頁面瀏覽事件數
+            </div>
+
+            <div class="dashboard-kpi-value">
+                {{ total_page_views }}
+            </div>
+
+            <div class="dashboard-kpi-note">
+                page_view 事件
+            </div>
+
+        </div>
+
+
+        <div class="dashboard-kpi">
+
+            <div class="dashboard-kpi-label">
+                平均每階段事件數
+            </div>
+
+            <div class="dashboard-kpi-value">
+                {{ average_events_per_session }}
+            </div>
+
+            <div class="dashboard-kpi-note">
+                事件數 ÷ Session 數
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- 02 操作行為圖表 -->
+
+    <h2 class="dashboard-heading">
+        操作行為分析
+    </h2>
+
+    <div class="dashboard-chart-grid">
+
+        <section class="dashboard-panel">
+
+            <h3>每日操作趨勢</h3>
+
+            <p>觀察每日記錄的操作事件數量。</p>
+
+            <div class="dashboard-chart">
+
+                <canvas id="dailyEventsChart"
+                        role="img"
+                        aria-label="每日操作趨勢">
+                </canvas>
+
+            </div>
+
+        </section>
+
+
+        
+
+
+        <section class="dashboard-panel">
+
+            <h3>操作事件類型</h3>
+
+            <p>比較各類操作事件的記錄次數。</p>
+
+            <div class="dashboard-chart tall">
+
+                <canvas id="eventTypeChart"
+                        role="img"
+                        aria-label="操作事件類型統計">
+                </canvas>
+
+            </div>
+
+        </section>
+
+
+        <section class="dashboard-panel">
+
+            <h3>各頁面瀏覽次數</h3>
+
+            <p>僅統計 page_view 事件。</p>
+
+            <div class="dashboard-chart tall">
+
+                <canvas id="pageViewChart"
+                        role="img"
+                        aria-label="各頁面瀏覽事件次數">
+                </canvas>
+
+            </div>
+
+        </section>
+
+
+        <section class="dashboard-panel">
+
+            <h3>各頁面操作事件數</h3>
+
+            <p>包含瀏覽、導覽、查詢及其他事件。</p>
+
+            <div class="dashboard-chart">
+
+                <canvas id="pageChart"
+                        role="img"
+                        aria-label="各頁面操作事件數">
+                </canvas>
+
+            </div>
+
+        </section>
+
+
+        <section class="dashboard-panel">
+
+            <h3>各頁面平均可見時間片段</h3>
+
+            <p>
+                根據 page_duration 計算，
+                並非完整工作階段的停留時間。
+            </p>
+
+            <div class="dashboard-chart">
+
+                <canvas id="durationChart"
+                        role="img"
+                        aria-label="各頁面平均可見時間片段">
+                </canvas>
+
+            </div>
+
+        </section>
+
+  
+
+
+    <!-- 03 搜尋與篩選 -->
+
+    <section class="dashboard-panel">
+
+    <h3>搜尋行為分析</h3>
+
+    <p>統計使用者搜尋後的結果回傳情形。</p>
+
+    <div class="query-rate">
+
+        {% if query_stats.search.total %}
+            {{ query_stats.search.success_rate }}%
+        {% else %}
+            —
+        {% endif %}
+
+    </div>
+
+    <p>查詢有結果比例</p>
+
+    <div class="query-metrics">
+
+        <div class="query-metric">
+            <span>有效查詢</span>
+            <strong>
+                {{ query_stats.search.total }}
+            </strong>
+        </div>
+
+        <div class="query-metric">
+            <span>有結果</span>
+            <strong>
+                {{ query_stats.search.success }}
+            </strong>
+        </div>
+
+        <div class="query-metric">
+            <span>零筆結果</span>
+            <strong>
+                {{ query_stats.search.zero }}
+            </strong>
+        </div>
+
+    </div>
+
+    <p>
+        無效紀錄：
+        {{ query_stats.search.invalid }} 筆
+    </p>
+
+    <p>
+        查詢有結果不代表使用者已成功完成任務。
+    </p>
+
+</section>
+
+    </div>
+
+    <!-- 05 使用者滿意度 -->
+
+    <h2 class="dashboard-heading">
+        　使用者滿意度分析
+    </h2>
+
+
+
+    <div class="dashboard-chart-grid">
+
+        <section class="dashboard-panel">
+
+            <h3>舊版按讚／倒讚評價</h3>
+
+            <div class="feedback-score">
+
+                {% if total_legacy_feedback %}
+
+                    {{ like_rate }}%
+
+                {% else %}
+
+                    —
+
+                {% endif %}
+
+                <small>按讚率</small>
+
+            </div>
+
+            <p>
+                共 {{ total_legacy_feedback }} 筆回饋，
+                按讚 {{ total_likes }} 筆，
+                倒讚 {{ total_dislikes }} 筆。
+            </p>
+
+            <div class="dashboard-chart">
+
+                <canvas id="feedbackChart"
+                        role="img"
+                        aria-label="舊版按讚倒讚統計">
+                </canvas>
+
+            </div>
+
+        </section>
+
+
+        <section class="dashboard-panel">
+
+            <h3>新版五星滿意度評價</h3>
+
+            <div class="feedback-score">
+
+                {{ average_rating|default_if_none:"—" }}
+
+                <small>/ 5 星</small>
+
+            </div>
+
+            <p>
+                共 {{ total_star_feedback }} 筆評價，
+                四星以上 {{ high_rating_count }} 筆，
+                二星以下 {{ low_rating_count }} 筆。
+            </p>
+
+            <div class="dashboard-chart">
+
+                <canvas id="starChart"
+                        role="img"
+                        aria-label="五星評價分布">
+                </canvas>
+
+            </div>
+
+        </section>
+
+    </div>
+
+
+    <!-- 06 文字回饋 -->
+
+    <h2 class="dashboard-heading">
+        使用者文字回饋
+    </h2>
+
+    <section class="dashboard-panel">
+
+        <h3>最近收到的使用者意見</h3>
+
+        <p>
+            目前共有 {{ total_feedback }} 筆歷史使用者回饋，
+            以下顯示所有舊版評價及文字意見。
+        </p>
+
+        <div class="feedback-table-wrapper"
+             tabindex="0"
+             role="region"
+             aria-label="使用者文字回饋列表">
+
+            <table class="feedback-table">
+
+                <thead>
+
+                    <tr>
+                        <th scope="col">頁面</th>
+                        <th scope="col">評價制度</th>
+                        <th scope="col">評價</th>
+                        <th scope="col">回饋內容</th>
+                        <th scope="col">提交時間</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for feedback in recent_feedback %}
+
+                    <tr>
+
+                        <td>{{ feedback.page }}</td>
+
+                        <td>{{ feedback.rating_scheme }}</td>
+
+                        <td>{{ feedback.rating }}</td>
+
+                        <td class="feedback-comment">{{ feedback.comment }}</td>
+
+                        <td class="feedback-date">
+
+                            {{ feedback.created_at|date:"Y-m-d H:i" }}
+
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+
+                        <td colspan="5">
+                            目前尚無使用者回饋。
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <!-- 07 自動分析 -->
+
+    <h2 class="dashboard-heading">
+        07　UI/UX 分析與改善建議
+    </h2>
+
+    <section class="dashboard-panel">
+
+        {% for result in analysis_results %}
+
+        <article class="analysis-item">
+
+            <h3>
+                {{ forloop.counter|stringformat:"02d" }}
+               　{{ result.title }}
+            </h3>
+
+            <p>{{ result.description }}</p>
+
+        </article>
+
+        {% empty %}
+
+        <div class="dashboard-empty">
+            目前資料不足，尚無法產生分析結果。
+        </div>
+
+        {% endfor %}
+
+    </section>
+
+
+    <!-- 頁尾說明 -->
+
+    <footer class="dashboard-footer">
+
+        本系統採用 Django、PostgreSQL 與 Chart.js
+        進行使用者行為資料統計與視覺化。
+
+        <br>
+
+        分析結果屬於規則式初步分析，並非 AI 模型判斷。
+        新舊版本的追蹤方式及測試來源可能不同，
+        不宜直接將事件數量差異視為介面改善成效。
+
+    </footer>
+
+</div>
+
+
+<!-- ==================================
+     Django Context 資料轉換
+     ================================== -->
+
+{{ chart_labels|json_script:"chart-labels" }}
+{{ chart_values|json_script:"chart-values" }}
+
+
+{{ event_display_labels|json_script:"event-labels" }}
+{{ event_values|json_script:"event-values" }}
+
+{{ page_view_labels|json_script:"page-view-labels" }}
+{{ page_view_values|json_script:"page-view-values" }}
+
+{{ page_labels|json_script:"page-labels" }}
+{{ page_values|json_script:"page-values" }}
+
+{{ duration_labels|json_script:"duration-labels" }}
+{{ duration_values|json_script:"duration-values" }}
+{{ duration_sample_counts|json_script:"duration-samples" }}
+
+{{ feedback_labels|json_script:"feedback-labels" }}
+{{ feedback_likes|json_script:"feedback-likes" }}
+{{ feedback_dislikes|json_script:"feedback-dislikes" }}
+
+{{ star_labels|json_script:"star-labels" }}
+{{ star_values|json_script:"star-values" }}
+
+
+<!-- Chart.js -->
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    // 讀取 Django 傳入的 JSON 資料
+
+    function readData(id) {
+
+        const element = document.getElementById(id);
+
+        return element
+            ? JSON.parse(element.textContent)
+            : [];
+    }
+
+
+    // 統一設定圖表文字大小
+if (typeof Chart !== "undefined") {
+    Chart.defaults.font.size = 18;
+    Chart.defaults.font.family =
+        '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
+}
+
+    // 共用圖表顏色
+
+    const colors = {
+        primary: "#54799e",
+        dark: "#17365d",
+        green: "#709b89",
+        red: "#c88c8c",
+        gold: "#c3a264",
+        grid: "#e3e8ef",
+        text: "#526174"
+    };
+
+
+    // 圖表數值標示
+
+    const valueLabelPlugin = {
+
+        id: "dashboardValueLabels",
+
+        afterDatasetsDraw(chart) {
+
+            const ctx = chart.ctx;
+
+            const horizontal =
+                chart.options.indexAxis === "y";
+
+            ctx.save();
+
+            ctx.font = "600 18px Arial";
+            ctx.fillStyle = colors.dark;
+
+            ctx.textAlign =
+                horizontal ? "left" : "center";
+
+            ctx.textBaseline =
+                horizontal ? "middle" : "bottom";
+
+            chart.data.datasets.forEach((dataset, index) => {
+
+                if (!chart.isDatasetVisible(index)) return;
+
+                const meta = chart.getDatasetMeta(index);
+
+                meta.data.forEach((element, i) => {
+
+                    const value = dataset.data[i];
+
+                    if (!Number.isFinite(value)) return;
+
+                    ctx.fillText(
+
+                        value,
+
+                        element.x + (horizontal ? 6 : 0),
+
+                        element.y - (horizontal ? 0 : 7)
+
+                    );
+
+                });
+
+            });
+
+            ctx.restore();
+        }
+    };
+
+
+    // 共用圖表建立函式
+
+    function createChart({
+
+        id,
+        type = "bar",
+        labels,
+        datasets,
+        horizontal = false,
+        legend = false,
+        decimal = false,
+        showValues = true,
+        sampleCounts = null
+
+    }) {
+
+        const canvas = document.getElementById(id);
+
+        if (!canvas) return;
+
+
+        // 無資料時顯示文字提示
+
+        if (!labels.length) {
+
+            canvas.hidden = true;
+
+            const empty = document.createElement("div");
+
+            empty.className = "dashboard-empty";
+
+            empty.textContent =
+                "目前沒有符合條件的資料。";
+
+            canvas.parentElement.appendChild(empty);
+
+            return;
+        }
+
+
+        // 提供可展開的圖表文字資料
+
+        const details = document.createElement("details");
+
+        details.className = "chart-data";
+
+        const summary = document.createElement("summary");
+
+        summary.textContent = "查看圖表數據";
+
+        details.appendChild(summary);
+
+        const list = document.createElement("ul");
+
+        labels.forEach((label, index) => {
+
+            const item = document.createElement("li");
+
+            const values = datasets.map(dataset =>
+
+                `${dataset.label}：${dataset.data[index] ?? "—"}`
+
+            ).join("；");
+
+            const sampleText = sampleCounts
+                ? `（${sampleCounts[index]} 筆有效紀錄）`
+                : "";
+
+            item.textContent =
+                `${label}：${values}${sampleText}`;
+
+            list.appendChild(item);
+
+        });
+
+        details.appendChild(list);
+
+        canvas.parentElement.after(details);
+
+
+        // Chart.js 無法載入時保留文字資料
+
+        if (typeof Chart === "undefined") {
+
+            canvas.hidden = true;
+
+            details.open = true;
+
+            return;
+        }
+
+
+        // 數值軸設定
+
+        const valueAxis = {
+
+            beginAtZero: true,
+
+            grace: "20%",
+
+            grid: {
+                color: colors.grid
+            },
+
+            ticks: {
+
+                color: colors.text,
+
+                ...(decimal ? {} : { precision: 0 })
+
+            }
+        };
+
+
+        // 類別軸設定
+
+        const categoryAxis = {
+
+            grid: {
+                display: false
+            },
+
+            ticks: {
+                color: colors.text,
+                font: {
+                    size: 14
+                }
+            }
+        };
+
+
+        // 建立圖表
+
+        return new Chart(canvas, {
+
+            type: type,
+
+            data: {
+
+                labels: labels,
+
+                datasets: datasets
+
+            },
+
+            plugins: showValues
+                ? [valueLabelPlugin]
+                : [],
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                indexAxis: horizontal ? "y" : "x",
+
+                color: colors.text,
+
+                layout: {
+
+                    padding: {
+
+                        top: 20,
+
+                        right: horizontal ? 36 : 10
+
+                    }
+
+                },
+
+                plugins: {
+
+                    legend: {
+
+                        display: legend,
+
+                        labels: {
+                            color: colors.text
+                        }
+
+                    }
+
+                },
+
+                scales: horizontal
+
+                    ? {
+                        x: valueAxis,
+                        y: categoryAxis
+                    }
+
+                    : {
+                        x: categoryAxis,
+                        y: valueAxis
+                    }
+
+            }
+
+        });
+
+    }
+
+
+    // 1. 每日操作趨勢
+
+    createChart({
+
+        id: "dailyEventsChart",
+
+        type: "line",
+
+        labels: readData("chart-labels"),
+
+        datasets: [{
+
+            label: "操作事件數",
+
+            data: readData("chart-values"),
+
+            borderColor: colors.primary,
+
+            backgroundColor: "rgba(84,121,158,0.10)",
+
+            borderWidth: 2,
+
+            tension: 0.3,
+
+            pointRadius: 3,
+
+            fill: true
+
+        }],
+
+        showValues: false
+
+    });
+
+
+
+    // 3. 操作事件類型
+
+    createChart({
+
+        id: "eventTypeChart",
+
+        labels: readData("event-labels"),
+
+        datasets: [{
+
+            label: "事件數",
+
+            data: readData("event-values"),
+
+            backgroundColor: colors.primary,
+
+            maxBarThickness: 24
+
+        }],
+
+        horizontal: true
+
+    });
+
+
+    // 4. 各頁面瀏覽次數
+
+    createChart({
+
+        id: "pageViewChart",
+
+        labels: readData("page-view-labels"),
+
+        datasets: [{
+
+            label: "瀏覽事件數",
+
+            data: readData("page-view-values"),
+
+            backgroundColor: colors.primary,
+
+            maxBarThickness: 70
+
+        }]
+
+    });
+
+
+    // 5. 各頁面操作事件數
+
+    createChart({
+
+        id: "pageChart",
+
+        labels: readData("page-labels"),
+
+        datasets: [{
+
+            label: "操作事件數",
+
+            data: readData("page-values"),
+
+            backgroundColor: colors.primary,
+
+            maxBarThickness: 70
+
+        }]
+
+    });
+
+
+    // 6. 平均可見時間片段
+
+    createChart({
+
+        id: "durationChart",
+
+        labels: readData("duration-labels"),
+
+        datasets: [{
+
+            label: "平均秒數",
+
+            data: readData("duration-values"),
+
+            backgroundColor: colors.primary,
+
+            maxBarThickness: 70
+
+        }],
+
+        decimal: true,
+
+        sampleCounts: readData("duration-samples")
+
+    });
+
+
+    // 7. 舊版使用者回饋
+
+    createChart({
+
+        id: "feedbackChart",
+
+        labels: readData("feedback-labels"),
+
+        datasets: [
+
+            {
+
+                label: "按讚",
+
+                data: readData("feedback-likes"),
+
+                backgroundColor: colors.green,
+
+                maxBarThickness: 45
+
+            },
+
+            {
+
+                label: "倒讚",
+
+                data: readData("feedback-dislikes"),
+
+                backgroundColor: colors.red,
+
+                maxBarThickness: 45
+
+            }
+
+        ],
+
+        legend: true
+
+    });
+
+
+    // 8. 新版五星評價
+
+    createChart({
+
+        id: "starChart",
+
+        labels: readData("star-labels"),
+
+        datasets: [{
+
+            label: "評價筆數",
+
+            data: readData("star-values"),
+
+            backgroundColor: colors.gold,
+
+            maxBarThickness: 28
+
+        }],
+
+        horizontal: true
+
+    });
+
+});
+
+</script>
+
+{% endblock %}
