@@ -414,17 +414,7 @@ function getFilteredPublications() {
         type: "all"
     };
 
-        if (resetFilters) {
-    resetFilters.addEventListener("click", () => {
-        resetAllFilters("resetFilters");
-    });
-}
-
-if (resetEmptyFilters) {
-    resetEmptyFilters.addEventListener("click", () => {
-        resetAllFilters("resetEmptyFilters");
-    });
-}
+    
 
     // 恢復全部資料
     updateDashboard();
@@ -445,6 +435,24 @@ if (resetEmptyFilters) {
 
     searchInput.focus();
 
+}
+
+    } // resetAllFilters 結束
+
+if (resetFilters) {
+    resetFilters.addEventListener("click", () => {
+        resetAllFilters("resetFilters");
+    });
+}
+
+if (resetEmptyFilters) {
+    resetEmptyFilters.addEventListener("click", () => {
+        resetAllFilters("resetEmptyFilters");
+    });
+}
+
+function showPendingFilters() {
+    // 原本內容
 }
 
 // ==================================
