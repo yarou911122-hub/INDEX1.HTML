@@ -437,7 +437,7 @@ function getFilteredPublications() {
 
 }
 
-    } // resetAllFilters 結束
+
 
 if (resetFilters) {
     resetFilters.addEventListener("click", () => {
@@ -451,9 +451,6 @@ if (resetEmptyFilters) {
     });
 }
 
-function showPendingFilters() {
-    // 原本內容
-}
 
 // ==================================
 // 8. 尚未套用篩選提示
