@@ -1995,3 +1995,94 @@ main.research-page {
         padding-right: 0;
     }
 }
+
+
+/* =========================================
+   Week 15：首頁手機版響應式排版
+   ========================================= */
+
+@media screen and (max-width: 768px) {
+
+    /* 首頁資訊區塊改為單欄 */
+    .home-info-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding: 16px;
+    }
+
+    /* 最新消息與研究領域改為上下排列 */
+    .home-info-left {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        min-width: 0;
+        width: 100%;
+    }
+
+    /* 資訊區塊 */
+    .home-info-panel {
+        width: 100%;
+        min-width: 0;
+        padding: 20px;
+        box-sizing: border-box;
+    }
+
+    /* 英文分類標題 */
+    .home-info-panel .info-category {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: 12px;
+    }
+
+    /* 區塊標題 */
+    .home-info-panel h2 {
+        font-size: 22px;
+        line-height: 1.5;
+    }
+
+    /* 最新消息 */
+    .news-empty {
+        width: 100%;
+        min-width: 0;
+        padding: 16px;
+        box-sizing: border-box;
+    }
+
+    .news-empty h3,
+    .news-empty p {
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: anywhere;
+    }
+
+    /* 研究領域 */
+    .research-interests {
+        padding-left: 22px;
+        line-height: 1.9;
+    }
+
+    /* 聯絡資訊 */
+    .contact-group {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        overflow-wrap: anywhere;
+    }
+
+    /* 首頁介紹 */
+    .home-hero .hero-content {
+        padding: 28px 24px;
+    }
+
+    .home-hero h1 {
+        font-size: 28px;
+        line-height: 1.4;
+    }
+
+    .hero-description {
+        font-size: 14px;
+        line-height: 1.9;
+    }
+
+}
