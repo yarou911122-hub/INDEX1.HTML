@@ -2003,49 +2003,63 @@ main.research-page {
 
 @media screen and (max-width: 768px) {
 
-    /* 首頁資訊區塊改為單欄 */
+    /* 首頁外層改為單欄 */
     .home-info-grid {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: 16px;
-        padding: 16px;
+        padding: 0;
+        align-items: stretch;
     }
 
-    /* 最新消息與研究領域改為上下排列 */
-    .home-info-left {
+    /* 最新消息與研究領域上下排列 */
+    .home-info-grid > .home-info-left {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
+        grid-column: 1 / -1;
+        grid-row: auto;
         gap: 16px;
-        min-width: 0;
         width: 100%;
+        min-width: 0;
     }
 
-    /* 資訊區塊 */
-    .home-info-panel {
+    /* 取消桌面版指定的欄位位置 */
+    .home-info-grid > .home-info-left > .home-info-panel:first-child,
+    .home-info-grid > .home-info-left > .home-info-panel:nth-child(2) {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
+
+    /* 資訊卡片 */
+    .home-info-grid .home-info-panel {
         width: 100%;
         min-width: 0;
         padding: 20px;
+        margin: 0;
         box-sizing: border-box;
     }
 
     /* 英文分類標題 */
     .home-info-panel .info-category {
+        font-size: 12px;
         white-space: normal;
         overflow-wrap: anywhere;
-        font-size: 12px;
+        letter-spacing: 1px;
     }
 
-    /* 區塊標題 */
+    /* 中文區塊標題 */
     .home-info-panel h2 {
         font-size: 22px;
         line-height: 1.5;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
     }
 
     /* 最新消息 */
     .news-empty {
         width: 100%;
         min-width: 0;
-        padding: 16px;
+        padding: 20px 12px;
         box-sizing: border-box;
     }
 
@@ -2060,19 +2074,39 @@ main.research-page {
     .research-interests {
         padding-left: 22px;
         line-height: 1.9;
+        margin-bottom: 0;
     }
 
-    /* 聯絡資訊 */
-    .contact-group {
+    /* 聯絡方式改為單欄 */
+    .home-info-grid > .home-info-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-column: 1 / -1;
+        grid-row: auto;
+        gap: 16px;
+    }
+
+    /* 聯絡資訊分類 */
+    .home-info-grid > .home-info-panel > .contact-group {
         width: 100%;
         min-width: 0;
-        box-sizing: border-box;
+        padding: 0 0 16px;
+        border-bottom: 1px solid #e2e8f0;
         overflow-wrap: anywhere;
     }
 
-    /* 首頁介紹 */
+    .home-info-grid > .home-info-panel > .contact-group:last-child {
+        padding-bottom: 0;
+        border-bottom: none;
+    }
+
+    /* 首頁主視覺 */
+    .home-hero {
+        padding: 28px 0;
+    }
+
     .home-hero .hero-content {
-        padding: 28px 24px;
+        padding: 0 16px;
     }
 
     .home-hero h1 {
@@ -2080,9 +2114,26 @@ main.research-page {
         line-height: 1.4;
     }
 
-    .hero-description {
+    .home-hero .hero-description {
         font-size: 14px;
         line-height: 1.9;
+    }
+
+}
+
+/* 小尺寸手機的五星評分 */
+@media screen and (max-width: 480px) {
+
+    .feedback-section {
+        padding: 16px;
+    }
+
+    .star-rating {
+        gap: 6px;
+    }
+
+    .star-rating label {
+        font-size: 32px;
     }
 
 }
